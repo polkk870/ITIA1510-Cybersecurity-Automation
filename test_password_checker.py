@@ -2,10 +2,24 @@ import json
 from password_checker import breach_verdicts
 import os
 from password_checker import (
-    check_length, check_digit, check_username, check_rotation,
-    check_breach, load_credentials, load_breached, write_report,
-    save_summary, load_summary, policy,
-    load_history, add_to_history, save_history
+    policy,
+    check_length,
+    check_digit,
+    check_username,
+    check_rotation,
+    check_breach,
+    load_credentials,
+    load_breached,
+    write_report,
+    save_summary,
+    load_summary,
+    load_history,
+    add_to_history,
+    save_history,
+    breach_verdicts,
+    length_verdicts,
+    rotation_verdicts,
+    run_check
 )
 known_breached = load_breached("breached.txt")
 
@@ -253,3 +267,61 @@ def test_breach_verdicts_no_passwords_exposed():
         assert credential["password"] not in result_json
 
     print("PASS: breach_verdicts does not expose passwords")
+def test_length_verdicts():
+    credentials = load_credentials("credentials.txt")
+    known_breached = load_breached("breached.txt")
+
+    result = length_verdicts(
+        "jsmith",
+        credentials,
+        known_breached
+    )
+
+    assert result["accounts"][2] == {
+        "account": "VPN",
+        "long_enough": True
+    }
+
+    print("PASS: length_verdicts")
+def test_rotation_verdicts():
+    credentials = load_credentials("credentials.txt")
+    known_breached = load_breached("breached.txt")
+
+    result = rotation_verdicts(
+        "jsmith",
+        credentials,
+        known_breached
+    )
+
+    assert result["accounts"][1]["rotation_months"] == 24
+    assert result["accounts"][1]["rotation_ok"] is False
+
+    print("PASS: rotation_verdicts")
+def test_run_check_breach():
+    credentials = load_credentials("credentials.txt")
+    known_breached = load_breached("breached.txt")
+
+    assert run_check(
+        "check_breach",
+        "jsmith",
+        credentials,
+        known_breached
+    ) == breach_verdicts(
+        "jsmith",
+        credentials,
+        known_breached
+    )
+
+    print("PASS: run_check breach")
+def test_run_check_unknown():
+    credentials = load_credentials("credentials.txt")
+    known_breached = load_breached("breached.txt")
+
+    assert run_check(
+        "reset_password",
+        "jsmith",
+        credentials,
+        known_breached
+    ) == {"error": "unknown check"}
+
+    print("PASS: run_check refused a name that is not one of its checks")

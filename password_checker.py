@@ -124,7 +124,97 @@ def breach_verdicts(username, credentials, known_breached):
         "accounts": accounts
     }
 
+def length_verdicts(username, credentials, known_breached):
+    """Return length verdicts for every account belonging to username."""
 
+    accounts = []
+
+    for credential in credentials:
+        if credential["username"] == username:
+
+            password = credential["password"]
+
+            long_enough, _ = check_length(password, policy)
+
+            verdict = {
+                "account": credential["account"],
+                "long_enough": long_enough
+            }
+
+            accounts.append(verdict)
+
+    return {
+        "username": username,
+        "accounts": accounts
+    }
+
+def rotation_verdicts(username, credentials, known_breached):
+    """Return rotation verdicts for every account belonging to username."""
+
+    # known_breached is not used here, but all verdict functions
+    # accept the same parameters so run_check() can call them uniformly.
+
+    accounts = []
+
+    for credential in credentials:
+        if credential["username"] == username:
+
+            rotation_months = credential["rotation_interval"]
+
+            rotation_ok, _ = check_rotation(
+                rotation_months,
+                policy
+            )
+
+            verdict = {
+                "account": credential["account"],
+                "rotation_months": rotation_months,
+                "rotation_ok": rotation_ok
+            }
+
+            accounts.append(verdict)
+
+    return {
+        "username": username,
+        "accounts": accounts
+    }
+
+# These names must match the names checked in run_check().
+# If the spelling differs, run_check() will not find a match.
+CHECK_NAMES = [
+    "check_breach",
+    "check_length",
+    "check_rotation"
+]
+def run_check(name, username, credentials, known_breached):
+
+    if name == "check_breach":
+        result = breach_verdicts(
+            username,
+            credentials,
+            known_breached
+        )
+
+    elif name == "check_length":
+        result = length_verdicts(
+            username,
+            credentials,
+            known_breached
+        )
+
+    elif name == "check_rotation":
+        result = rotation_verdicts(
+            username,
+            credentials,
+            known_breached
+        )
+
+    else:
+        # Any other name is refused because it is not one
+        # of the checks supported by this program.
+        result = {"error": "unknown check"}
+
+    return result
 # ---------------------------------------------------------------------------
 # REPORT GENERATION (Week 07 changes)
 # ---------------------------------------------------------------------------
@@ -294,3 +384,15 @@ if __name__ == '__main__':
 
     with open("breach_check.json", "w") as f:
         json.dump(result, f, indent=2)
+all_checks = {}
+
+for name in CHECK_NAMES:
+    all_checks[name] = run_check(
+        name,
+        "jsmith",
+        credentials,
+        known_breached
+    )
+
+with open("all_checks.json", "w") as f:
+    json.dump(all_checks, f, indent=2)       
