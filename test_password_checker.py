@@ -1,6 +1,7 @@
 import json
-from password_checker import breach_verdicts
 import os
+import password_checker
+
 from password_checker import (
     policy,
     check_length,
@@ -19,9 +20,13 @@ from password_checker import (
     breach_verdicts,
     length_verdicts,
     rotation_verdicts,
-    run_check
+    run_check,
+    log_check,
+    read_audit_log
 )
 known_breached = load_breached("breached.txt")
+
+password_checker.AUDIT_LOG = "test_audit_log.jsonl"
 
 def test_check_length_short():
     ok, verdict = check_length("abc", policy)
@@ -325,3 +330,84 @@ def test_run_check_unknown():
     ) == {"error": "unknown check"}
 
     print("PASS: run_check refused a name that is not one of its checks")
+
+if os.path.exists("test_audit_log.jsonl"):
+    os.remove("test_audit_log.jsonl")
+
+def test_log_check_keys():
+
+    log_check(
+        "check_length",
+        "jsmith",
+        {"example": True},
+        "test_audit_log.jsonl"
+    )
+
+    entries = read_audit_log(
+        "test_audit_log.jsonl"
+    )
+
+    assert set(entries[-1].keys()) == {
+        "time",
+        "check",
+        "username",
+        "result"
+    }
+
+    print("PASS: log entry contains required keys")
+
+def test_run_check_logs_both():
+
+    credentials = load_credentials(
+        "credentials.txt"
+    )
+
+    known_breached = load_breached(
+        "breached.txt"
+    )
+
+    run_check(
+        "check_length",
+        "jsmith",
+        credentials,
+        known_breached
+    )
+
+    run_check(
+        "reset_password",
+        "jsmith",
+        credentials,
+        known_breached
+    )
+
+    entries = read_audit_log(
+        "test_audit_log.jsonl"
+    )
+
+    assert entries[-2]["check"] == "check_length"
+    assert entries[-1]["check"] == "reset_password"
+
+    print("PASS: run_check logged checks in order")
+
+def test_log_contains_no_passwords():
+
+    entries = read_audit_log(
+        "test_audit_log.jsonl"
+    )
+
+    log_text = json.dumps(entries)
+
+    credentials = load_credentials(
+        "credentials.txt"
+    )
+
+    for credential in credentials:
+
+        # Skip SSH Server because the password
+        # is intentionally the same as username.
+        if credential["account"] == "SSH Server":
+            continue
+
+        assert credential["password"] not in log_text
+
+    print("PASS: no passwords were written to the audit log")

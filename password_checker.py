@@ -1,5 +1,7 @@
 import os
 import json
+from datetime import datetime, timezone
+
 
 # policy is defined at module level so every function reads the same rules.
 # placing it here means changing a rule only requires editing one line.
@@ -12,6 +14,8 @@ policy = {
     "check_breach_list": True,
     "history_runs": 3
 }
+
+AUDIT_LOG = "audit_log.jsonl"
 
 # ---------------------------------------------------------------------------
 # FILE LOADING FUNCTIONS (Week 07)
@@ -186,9 +190,48 @@ CHECK_NAMES = [
     "check_length",
     "check_rotation"
 ]
+
+def log_check(name, username, result, log_path):
+
+    entry = {
+        # UTC keeps entries in time order even when systems
+        # and investigators are in different time zones.
+        "time": datetime.now(timezone.utc).isoformat(),
+        "check": name,
+        "username": username,
+        "result": result
+    }
+
+    # Append mode keeps existing entries and adds new
+    # entries to the end of the file.
+    with open(log_path, "a") as f:
+        f.write(json.dumps(entry))
+        f.write("\n")
+
+def read_audit_log(log_path):
+
+    entries = []
+
+    if not os.path.exists(log_path):
+        return entries
+
+    with open(log_path, "r") as f:
+
+        for line in f:
+
+            line = line.strip()
+
+            if line == "":
+                continue
+
+            entries.append(json.loads(line))
+
+    return entries
+
 def run_check(name, username, credentials, known_breached):
 
     if name == "check_breach":
+
         result = breach_verdicts(
             username,
             credentials,
@@ -196,6 +239,7 @@ def run_check(name, username, credentials, known_breached):
         )
 
     elif name == "check_length":
+
         result = length_verdicts(
             username,
             credentials,
@@ -203,6 +247,7 @@ def run_check(name, username, credentials, known_breached):
         )
 
     elif name == "check_rotation":
+
         result = rotation_verdicts(
             username,
             credentials,
@@ -210,9 +255,17 @@ def run_check(name, username, credentials, known_breached):
         )
 
     else:
-        # Any other name is refused because it is not one
-        # of the checks supported by this program.
+
         result = {"error": "unknown check"}
+
+    # Logging here guarantees every check request is recorded,
+    # including refused names handled by the else branch.
+    log_check(
+        name,
+        username,
+        result,
+        AUDIT_LOG
+    )
 
     return result
 # ---------------------------------------------------------------------------
@@ -336,44 +389,74 @@ if __name__ == '__main__':
 
         if passed:
             summary["passed"] += 1
+
         if failed:
             summary["failed"] += 1
-            summary["failed_accounts"].append(cred["account"])
+            summary["failed_accounts"].append(
+                cred["account"]
+            )
+
         if critical:
             summary["critical"] += 1
-            summary["critical_accounts"].append(cred["account"])
+            summary["critical_accounts"].append(
+                cred["account"]
+            )
 
     report_lines.append("========================================")
     report_lines.append("   BATCH AUDIT SUMMARY")
     report_lines.append("========================================")
-    report_lines.append(f"Credentials audited: {summary['total']}")
-    report_lines.append(f"Passed:              {summary['passed']}")
-    report_lines.append(f"Failed:              {summary['failed']}")
+    report_lines.append(
+        f"Credentials audited: {summary['total']}"
+    )
+    report_lines.append(
+        f"Passed:              {summary['passed']}"
+    )
+    report_lines.append(
+        f"Failed:              {summary['failed']}"
+    )
     report_lines.append("----------------------------------------")
-    report_lines.append("Failed accounts:     " + ", ".join(summary["failed_accounts"]))
-    report_lines.append(f"Critical flags:      {summary['critical']}")
-    report_lines.append("Critical accounts:   " + ", ".join(summary["critical_accounts"]))
+    report_lines.append(
+        "Failed accounts:     "
+        + ", ".join(summary["failed_accounts"])
+    )
+    report_lines.append(
+        f"Critical flags:      {summary['critical']}"
+    )
+    report_lines.append(
+        "Critical accounts:   "
+        + ", ".join(summary["critical_accounts"])
+    )
     report_lines.append("========================================")
 
     # print to console
     for line in report_lines:
         print(line)
 
-    # save to file
+    # save report
     write_report(report_lines, "report.txt")
 
-    # Save machine-readable audit results
-    save_summary(summary, "audit_summary.json")
+    # save summary
+    save_summary(
+        summary,
+        "audit_summary.json"
+    )
 
-    history = load_history("audit_history.json")
+    history = load_history(
+        "audit_history.json"
+    )
+
     history = add_to_history(
         history,
         summary,
         policy["history_runs"]
     )
-    save_history(history, "audit_history.json")
 
-    # Save breach verdicts for jsmith.
+    save_history(
+        history,
+        "audit_history.json"
+    )
+
+    # Save breach verdicts for jsmith
     result = breach_verdicts(
         "jsmith",
         credentials,
@@ -384,15 +467,22 @@ if __name__ == '__main__':
 
     with open("breach_check.json", "w") as f:
         json.dump(result, f, indent=2)
-all_checks = {}
 
-for name in CHECK_NAMES:
-    all_checks[name] = run_check(
-        name,
-        "jsmith",
-        credentials,
-        known_breached
-    )
+    # Save all three checks for jsmith
+    all_checks = {}
 
-with open("all_checks.json", "w") as f:
-    json.dump(all_checks, f, indent=2)       
+    for name in CHECK_NAMES:
+        all_checks[name] = run_check(
+            name,
+            "jsmith",
+            credentials,
+            known_breached
+        )
+
+    with open("all_checks.json", "w") as f:
+        json.dump(all_checks, f, indent=2)
+        entries = read_audit_log(AUDIT_LOG)
+
+print(
+    f"{AUDIT_LOG} holds {len(entries)} entries"
+)
