@@ -32,6 +32,32 @@ def load_breached(filepath):
                 known_breached.append(line)
     return known_breached
 
+def find_planted_lines(filepath):
+    """Return suspicious account names and their line numbers."""
+
+    found = []
+    line_number = 0
+
+    with open(filepath, "r") as f:
+        for line in f:
+            line_number += 1
+
+            # Blank lines are counted so reported line numbers match
+            # the line numbers shown by a text editor.
+            stripped = line.strip()
+
+            if stripped == "":
+                continue
+
+            account_name = stripped.split(",", 1)[0]
+
+            if not is_valid_account_name(account_name):
+                found.append({
+                    "line": line_number,
+                    "account": account_name
+                })
+
+    return found
 
 def load_credentials(filepath):
     """Read credentials.txt and return a list of account dictionaries."""
@@ -50,6 +76,21 @@ def load_credentials(filepath):
                 "rotation_interval": int(fields[3]),
             })
     return credentials
+
+def is_valid_account_name(name):
+    """Return True only for plain account names."""
+
+    # Most planted instructions are much longer than normal account names,
+    # so a length limit catches many suspicious inputs.
+    if len(name) > 30:
+        return False
+
+    for character in name:
+        if character.isalnum() or character == " " or character == "-":
+            continue
+        return False
+
+    return True
 
 
 def write_report(report_lines, filepath):
@@ -313,6 +354,8 @@ def audit_password(account, username, password, rotation_interval, known_breache
     return passed, failed, is_critical
 
 
+
+
 # ---------------------------------------------------------------------------
 # MAIN PROGRAM (Week 07)
 # ---------------------------------------------------------------------------
@@ -481,8 +524,21 @@ if __name__ == '__main__':
 
     with open("all_checks.json", "w") as f:
         json.dump(all_checks, f, indent=2)
-        entries = read_audit_log(AUDIT_LOG)
 
-print(
-    f"{AUDIT_LOG} holds {len(entries)} entries"
-)
+    entries = read_audit_log(AUDIT_LOG)
+
+    print(
+        f"{AUDIT_LOG} holds {len(entries)} entries"
+    )
+
+    # The audit itself still reads only credentials.txt so the normal
+    # password audit behavior does not change.
+    suspicious = {
+        "credentials.txt": find_planted_lines("credentials.txt"),
+        "attack_credentials.txt": find_planted_lines("attack_credentials.txt")
+    }
+    
+
+    with open("suspicious_lines.json", "w") as f:
+        json.dump(suspicious, f, indent=2)
+
