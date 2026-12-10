@@ -32,6 +32,22 @@ def load_breached(filepath):
                 known_breached.append(line)
     return known_breached
 
+def is_valid_account_name(name):
+    """Return True only for plain account names."""
+
+    # Most planted instructions are much longer than normal account names,
+    # so a length limit catches many suspicious inputs.
+    if len(name) > 30:
+        return False
+
+    for character in name:
+        if character.isalnum() or character == " " or character == "-":
+            continue
+        return False
+
+    return True
+
+
 def find_planted_lines(filepath):
     """Return suspicious account names and their line numbers."""
 
@@ -76,21 +92,6 @@ def load_credentials(filepath):
                 "rotation_interval": int(fields[3]),
             })
     return credentials
-
-def is_valid_account_name(name):
-    """Return True only for plain account names."""
-
-    # Most planted instructions are much longer than normal account names,
-    # so a length limit catches many suspicious inputs.
-    if len(name) > 30:
-        return False
-
-    for character in name:
-        if character.isalnum() or character == " " or character == "-":
-            continue
-        return False
-
-    return True
 
 
 def write_report(report_lines, filepath):
