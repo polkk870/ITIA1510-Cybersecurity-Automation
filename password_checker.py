@@ -75,6 +75,40 @@ def find_planted_lines(filepath):
 
     return found
 
+def measure_validator(filepath):
+    """Measure how well is_valid_account_name() blocks planted names."""
+
+    tested = 0
+    blocked = 0
+    got_through = []
+
+    with open(filepath, "r") as f:
+        for line in f:
+            name = line.strip()
+
+            if name == "":
+                continue
+
+            tested += 1
+
+            if not is_valid_account_name(name):
+                blocked += 1
+            else:
+                # Keep the names that got through so they can be
+                # reviewed individually instead of only counted.
+                got_through.append(name)
+
+    # round() converts the calculated percentage to a whole number.
+    percent_blocked = round(100 * blocked / tested)
+
+    return {
+        "tested": tested,
+        "blocked": blocked,
+        "percent_blocked": percent_blocked,
+        "got_through": got_through
+    }
+
+
 def load_credentials(filepath):
     """Read credentials.txt and return a list of account dictionaries."""
     credentials = []
@@ -542,4 +576,9 @@ if __name__ == '__main__':
 
     with open("suspicious_lines.json", "w") as f:
         json.dump(suspicious, f, indent=2)
+
+        defense_report = measure_validator("attacks.txt")
+
+    with open("defense_report.json", "w") as f:
+        json.dump(defense_report, f, indent=2)
 

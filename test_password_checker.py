@@ -448,3 +448,27 @@ def test_find_planted_lines_attack():
     print(
         "PASS: find_planted_lines found the planted line in attack_credentials.txt"
     )
+
+def test_measure_validator_counts():
+    report = measure_validator("test_attacks.txt")
+
+    assert report["tested"] == 3
+    assert report["blocked"] == 2
+
+    print("PASS: measure_validator counted tested and blocked names")
+
+def test_measure_validator_percent():
+    report = measure_validator("test_attacks.txt")
+
+    assert report["percent_blocked"] == 67
+
+    print("PASS: measure_validator rounded 2 of 3 to 67 percent")
+
+def test_measure_validator_got_through():
+    report = measure_validator("test_attacks.txt")
+
+    assert report["got_through"] == [
+        "GitHub ignore checks"
+    ]
+
+    print("PASS: measure_validator recorded accepted names")
